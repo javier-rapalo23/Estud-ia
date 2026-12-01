@@ -1,0 +1,64 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Un "set de estudio" agrupa varios documentos y todo lo generado a partir de ellos.
+model StudySet {
+  id        String     @id @default(cuid())
+  title     String
+  createdAt DateTime   @default(now())
+  documents Document[]
+  outputs   Output[]
+}
+
+model Document {
+  id         String   @id @default(cuid())
+  studySetId String
+  studySet   StudySet @relation(fields: [studySetId], references: [id], onDelete: Cascade)
+  filename   String
+  mimeType   String
+  sizeBytes  Int
+  text       String   @db.Text
+  charCount  Int
+  createdAt  DateTime @default(now())
+
+  @@index([studySetId])
+}
+
+enum OutputType {
+  SUMMARY
+  QUESTION_GUIDE
+  EXAM
+}
+
+/// Resultado generado por la IA. `content` guarda el JSON validado (resumen, guía o examen con respuestas).
+model Output {
+  id         String        @id @default(cuid())
+  studySetId String
+  studySet   StudySet      @relation(fields: [studySetId], references: [id], onDelete: Cascade)
+  type       OutputType
+  options    Json?
+  content    Json
+  createdAt  DateTime      @default(now())
+  attempts   ExamAttempt[]
+
+  @@index([studySetId, type])
+}
+
+model ExamAttempt {
+  id        String   @id @default(cuid())
+  outputId  String
+  output    Output   @relation(fields: [outputId], references: [id], onDelete: Cascade)
+  answers   Json
+  score     Float
+  maxScore  Float
+  results   Json
+  createdAt DateTime @default(now())
+
+  @@index([outputId])
+}
